@@ -1,0 +1,52 @@
+name: Oracle ARM Retry
+
+on:
+  schedule:
+    # GitHub Actions: минимальный интервал 5 минут. 10 минут - безопасный вариант.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-arm-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI SDK
+        run: pip install --no-cache-dir oci
+
+      - name: Write OCI API key
+        env:
+          OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+        run: |
+          python - <<'PY'
+          import os, pathlib
+          key = os.environ["OCI_API_PRIVATE_KEY"].replace("\r\n", "\n").strip() + "\n"
+          pathlib.Path("oci_api_key.pem").write_text(key, encoding="utf-8")
+          PY
+
+      - name: Try to create free ARM instance
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_KEY_FILE: oci_api_key.pem
+          OCI_SSH_PUBLIC_KEY: ${{ secrets.OCI_SSH_PUBLIC_KEY }}
+          OCI_SUBNET_NAME: ${{ secrets.OCI_SUBNET_NAME }}
+          OCI_SUBNET_OCID: ${{ secrets.OCI_SUBNET_OCID }}
+          OCI_DISPLAY_NAME: ${{ secrets.OCI_DISPLAY_NAME }}
+          OCI_BOOT_VOLUME_GB: ${{ secrets.OCI_BOOT_VOLUME_GB }}
+        run: python oracle_arm_retry.py --once
