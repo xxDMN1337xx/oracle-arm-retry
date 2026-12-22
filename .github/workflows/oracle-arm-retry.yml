@@ -2,8 +2,8 @@ name: Oracle ARM Retry
 
 on:
   schedule:
-    # GitHub Actions: минимальный интервал 5 минут. 10 минут - безопасный вариант.
-    - cron: "*/10 * * * *"
+    # Редкий cron - только как резерв; основной режим - длинный job (см. timeout-minutes).
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   retry:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -49,4 +49,4 @@ jobs:
           OCI_SUBNET_OCID: ${{ secrets.OCI_SUBNET_OCID }}
           OCI_DISPLAY_NAME: ${{ secrets.OCI_DISPLAY_NAME }}
           OCI_BOOT_VOLUME_GB: ${{ secrets.OCI_BOOT_VOLUME_GB }}
-        run: python oracle_arm_retry.py --once
+        run: python oracle_arm_retry.py
